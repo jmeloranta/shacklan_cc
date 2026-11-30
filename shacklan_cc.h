@@ -5,54 +5,54 @@
 #include "protocol.h"
 
 typedef struct {
-    /* Serial Watch & Persistence */
-    guint         io_watch_id;
-    char          saved_port[SL_PORT_LEN];
-    bool          auto_connect;
-    bool          multi_select;
-
-    /* Equipment Panel Visibility Flags */
-    bool          show_rx;
-    bool          show_pb2;
-    bool          show_pb3;
-    bool          show_sq4;
-    bool          show_sal;
-    bool          show_dv;
-
-    /* Main Window Widgets */
-    GtkWidget     *window;
-    GtkWidget     *port_dropdown;
-    GtkStringList *port_model;
-    GtkWidget     *btn_connect;
-    GtkWidget     *btn_legacy;
-    GtkWidget     *chk_autoconnect;
-    GtkWidget     *lbl_link;
-    GtkWidget     *lbl_status;
-    GtkWidget     *btn_mode;
-    GtkWidget     *btn_multi;
-    GtkWidget     *btn_auto;
-    GtkWidget     *radio_btns[SL_MAX_RADIOS + 1];
-    GtkWidget     *band_btns[SL_MAX_BANDS + 1];
-    GtkWidget     *ant_btns[SL_MAX_ANTENNAS];
-    GtkWidget     *rx_btns[SL_MAX_ANTENNAS];
-    GtkWidget     *relay_leds[SL_MAX_RELAYS];
-    GtkWidget     *pb2_btns[SL_PB2_COUNT];
-    GtkWidget     *pb3_btns[SL_PB3_COUNT];
-    GtkWidget     *sq4_btns[SL_SQ4_COUNT];
-    GtkWidget     *dv_btns[SL_DV_COUNT];
-    GtkWidget     *sal_dir_btns[SL_SAL_DIRS];
-    GtkWidget     *sal_mode_btns[SL_SAL_MODES];
-
-    /* Collapsible Equipment Frames */
-    GtkWidget     *rx_frame;
-    GtkWidget     *pb2_frame;
-    GtkWidget     *pb3_frame;
-    GtkWidget     *sq4_frame;
-    GtkWidget     *sal_frame;
-    GtkWidget     *dv_frame;
-
-    GtkTextBuffer *log_buf;
-    GtkWidget     *log_view;
+  /* Serial Watch & Persistence */
+  guint         io_watch_id;
+  char          saved_port[SL_PORT_LEN];
+  bool          auto_connect;
+  bool          multi_select;
+  
+  /* Equipment Panel Visibility Flags */
+  bool          show_rx;
+  bool          show_pb2;
+  bool          show_pb3;
+  bool          show_sq4;
+  bool          show_sal;
+  bool          show_dv;
+  
+  /* Main Window Widgets */
+  GtkWidget     *window;
+  GtkWidget     *port_dropdown;
+  GtkStringList *port_model;
+  GtkWidget     *btn_connect;
+  GtkWidget     *btn_legacy;
+  GtkWidget     *chk_autoconnect;
+  GtkWidget     *lbl_link;
+  GtkWidget     *lbl_status;
+  GtkWidget     *btn_mode;
+  GtkWidget     *btn_multi;
+  GtkWidget     *btn_auto;
+  GtkWidget     *radio_btns[SL_MAX_RADIOS + 1];
+  GtkWidget     *band_btns[SL_MAX_BANDS + 1];
+  GtkWidget     *ant_btns[SL_MAX_ANTENNAS];
+  GtkWidget     *rx_btns[SL_MAX_ANTENNAS];
+  GtkWidget     *relay_leds[SL_MAX_RELAYS];
+  GtkWidget     *pb2_btns[SL_PB2_COUNT];
+  GtkWidget     *pb3_btns[SL_PB3_COUNT];
+  GtkWidget     *sq4_btns[SL_SQ4_COUNT];
+  GtkWidget     *dv_btns[SL_DV_COUNT];
+  GtkWidget     *sal_dir_btns[SL_SAL_DIRS];
+  GtkWidget     *sal_mode_btns[SL_SAL_MODES];
+  
+  /* Collapsible Equipment Frames */
+  GtkWidget     *rx_frame;
+  GtkWidget     *pb2_frame;
+  GtkWidget     *pb3_frame;
+  GtkWidget     *sq4_frame;
+  GtkWidget     *sal_frame;
+  GtkWidget     *dv_frame;
+  
+  GtkTextBuffer *log_buf;
+  GtkWidget     *log_view;
 } UiState;
 
 extern UiState ui;
