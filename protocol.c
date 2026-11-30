@@ -15,6 +15,17 @@ const char *BAND_NAMES[MAX_BANDS + 1] = {
     "20m", "17m", "15m", "12m", "10m", "6m"
 };
 
+void set_serial_baud(int fd, bool legacy_9600) {
+    if (fd < 0) return;
+    struct termios tio;
+    if (tcgetattr(fd, &tio) == 0) {
+        speed_t spd = legacy_9600 ? B9600 : B57600;
+        cfsetispeed(&tio, spd);
+        cfsetospeed(&tio, spd);
+        tcsetattr(fd, TCSANOW, &tio);
+    }
+}
+
 static char *get_ini_path(void) {
     const char *cfg = g_get_user_config_dir();
     char *dir = g_build_filename(cfg, "shacklan_cc", NULL);
@@ -396,11 +407,17 @@ gboolean on_serial_io(GIOChannel *source, GIOCondition cond, gpointer data) {
 }
 
 void scan_serial_ports(void) {
-    while (g_list_model_get_n_items(G_LIST_MODEL(app.port_model)) > 0) {
-        gtk_string_list_remove(app.port_model, 0);
+    /* Strip any stray whitespace/newlines from saved_port */
+    size_t slen = strlen(app.saved_port);
+    while (slen > 0 && (app.saved_port[slen - 1] == '\n' ||
+                        app.saved_port[slen - 1] == '\r' ||
+                        app.saved_port[slen - 1] == ' ')) {
+        app.saved_port[--slen] = '\0';
     }
 
+    GtkStringList *new_model = gtk_string_list_new(NULL);
     guint select_idx = 0, idx = 0;
+    bool found = false;
     char seen_targets[32][PATH_MAX];
     size_t seen_count = 0;
 
@@ -418,9 +435,17 @@ void scan_serial_ports(void) {
                 }
                 char entry[PATH_MAX * 2 + 16];
                 snprintf(entry, sizeof(entry), "%s (%s)", ent->d_name, resolved);
-                gtk_string_list_append(app.port_model, entry);
-                if (strcmp(link_path, app.saved_port) == 0 || strcmp(entry, app.saved_port) == 0) {
+                gtk_string_list_append(new_model, entry);
+
+                size_t id_len = strlen(ent->d_name);
+                if (!found && app.saved_port[0] != '\0' &&
+                    (strcmp(entry, app.saved_port) == 0 ||
+                     strcmp(link_path, app.saved_port) == 0 ||
+                     strcmp(resolved, app.saved_port) == 0 ||
+                     (strncmp(app.saved_port, ent->d_name, id_len) == 0 &&
+                      (app.saved_port[id_len] == '\0' || app.saved_port[id_len] == ' ')))) {
                     select_idx = idx;
+                    found = true;
                 }
                 idx++;
             }
@@ -434,7 +459,8 @@ void scan_serial_ports(void) {
         while ((ent = readdir(d)) != NULL) {
             if (strncmp(ent->d_name, "ttyUSB", 6) == 0 ||
                 strncmp(ent->d_name, "ttyACM", 6) == 0 ||
-                strncmp(ent->d_name, "ttyAMA", 6) == 0) {
+                strncmp(ent->d_name, "ttyAMA", 6) == 0 ||
+                strncmp(ent->d_name, "ttyS", 4) == 0) {
                 char path[PATH_MAX + 16];
                 snprintf(path, sizeof(path), "/dev/%s", ent->d_name);
                 bool already = false;
@@ -445,8 +471,12 @@ void scan_serial_ports(void) {
                     }
                 }
                 if (!already) {
-                    gtk_string_list_append(app.port_model, path);
-                    if (strcmp(path, app.saved_port) == 0) select_idx = idx;
+                    gtk_string_list_append(new_model, path);
+                    if (!found && app.saved_port[0] != '\0' &&
+                        strcmp(path, app.saved_port) == 0) {
+                        select_idx = idx;
+                        found = true;
+                    }
                     idx++;
                 }
             }
@@ -454,12 +484,17 @@ void scan_serial_ports(void) {
         closedir(d);
     }
 
-    if (g_list_model_get_n_items(G_LIST_MODEL(app.port_model)) == 0) {
-        gtk_string_list_append(app.port_model, "/dev/ttyUSB0");
+    if (g_list_model_get_n_items(G_LIST_MODEL(new_model)) == 0) {
+        gtk_string_list_append(new_model, "/dev/ttyUSB0");
     }
+
+    app.port_model = new_model;
+
     if (app.port_dropdown) {
+        gtk_drop_down_set_model(GTK_DROP_DOWN(app.port_dropdown), G_LIST_MODEL(app.port_model));
         gtk_drop_down_set_selected(GTK_DROP_DOWN(app.port_dropdown), select_idx);
     }
+    g_object_unref(new_model);
 }
 
 int open_serial_port(const char *selection, bool legacy_9600) {

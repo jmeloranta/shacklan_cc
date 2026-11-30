@@ -146,6 +146,7 @@ void refresh_ui(void) {
 /* =========================================================================
  * Main Window Callbacks
  * ========================================================================= */
+
 static void on_connect_clicked(GtkButton *btn, gpointer data) {
     (void)btn; (void)data;
     if (app.fd >= 0) {
@@ -160,14 +161,19 @@ static void on_connect_clicked(GtkButton *btn, gpointer data) {
         return;
     }
 
-    GtkStringObject *sel = gtk_drop_down_get_selected_item(GTK_DROP_DOWN(app.port_dropdown));
-    const char *label = sel ? gtk_string_object_get_string(sel) : "/dev/ttyUSB0";
+    guint sel_idx = gtk_drop_down_get_selected(GTK_DROP_DOWN(app.port_dropdown));
+    const char *label = (sel_idx != GTK_INVALID_LIST_POSITION)
+                        ? gtk_string_list_get_string(app.port_model, sel_idx)
+                        : NULL;
+    if (!label) label = "/dev/ttyUSB0";
 
     app.fd = open_serial_port(label, app.legacy_baud);
     if (app.fd < 0) {
         log_msg("Failed to open %s: %s", label, strerror(errno));
         return;
     }
+
+    snprintf(app.saved_port, sizeof(app.saved_port), "%s", label);
     save_ini_settings();
 
     GIOChannel *ch = g_io_channel_unix_new(app.fd);
@@ -193,6 +199,10 @@ static void on_legacy_clicked(GtkButton *btn, gpointer data) {
     app.legacy_baud = !app.legacy_baud;
     gtk_button_set_label(GTK_BUTTON(app.btn_legacy), app.legacy_baud ? "9600 bps" : "57600 bps");
     set_btn_style(app.btn_legacy, app.legacy_baud ? "cc-orange" : NULL);
+    if (app.fd >= 0) {
+        set_serial_baud(app.fd, app.legacy_baud);
+        log_msg("Changed active baud rate to %s bps", app.legacy_baud ? "9600" : "57600");
+    }
     save_ini_settings();
 }
 
@@ -682,8 +692,8 @@ int main(int argc, char **argv) {
     app.macro_mode = false;
 
     const char *defaults[MAX_ANTENNAS] = {
-        "6m", "WARC", "Stack", "40m", "No antenna", "BOG-NE",
-        "BOG-SW", "BOG-NW", "BOG-SE", "Ant 10", "Ant 11", "Ant 12"
+        "Ant 1", "Ant 2", "Ant 3", "Ant 4", "Ant 5", "Ant 6",
+        "Ant 7", "Ant 8", "Ant 9", "Ant 10", "Ant 11", "Ant 12"
     };
     for (int i = 0; i < MAX_ANTENNAS; i++) {
         snprintf(app.ant_labels[i], sizeof(app.ant_labels[i]), "%s", defaults[i]);

@@ -164,6 +164,7 @@ typedef struct {
 extern AppState app;
 
 /* protocol.c */
+void set_serial_baud(int, bool);
 void load_ini_settings(void);
 void save_ini_settings(void);
 void log_msg(const char *fmt, ...);
