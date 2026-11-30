@@ -4,18 +4,22 @@ GTK_INC := $(shell pkg-config --cflags gtk4)
 GTK_LIB := $(shell pkg-config --libs gtk4)
 
 TARGET  := shacklan_cc
-SRCS    := main.c protocol.c ui_dialogs.c
-OBJS    := $(SRCS:.c=.o)
 PREFIX  ?= /usr/local
 
 .PHONY: all clean install uninstall
 
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(GTK_LIB)
+$(TARGET): main.o protocol.o ui_dialogs.o
+	$(CC) $(CFLAGS) -o $@ $^ $(GTK_LIB)
 
-%.o: %.c shacklan_cc.h
+protocol.o: protocol.c protocol.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+main.o: main.c shacklan_cc.h protocol.h
+	$(CC) $(CFLAGS) $(GTK_INC) -c $< -o $@
+
+ui_dialogs.o: ui_dialogs.c shacklan_cc.h protocol.h
 	$(CC) $(CFLAGS) $(GTK_INC) -c $< -o $@
 
 install: $(TARGET)
@@ -25,4 +29,4 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/$(TARGET)
 
 clean:
-	rm -f $(OBJS) $(TARGET) *~
+	rm -f *.o $(TARGET) *~
