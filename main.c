@@ -7,7 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
-#include <unistd.h>
 #include <errno.h>
 
 #define SL_IDX_0 0
@@ -355,9 +354,8 @@ static void cb_packet(uint8_t src, uint8_t cmd, const uint8_t *payload, size_t l
   (void)user_data;
   dialogs_on_packet(src, cmd, payload, len);
 }
-
 /* =========================================================================
-   • Serial Port Discovery & GIOChannel Watch
+   • Serial Port Discovery & Cross-Platform Polling (libserialport)
    • ========================================================================= */
 
 static void refresh_port_dropdown(void) {
@@ -383,20 +381,10 @@ static void refresh_port_dropdown(void) {
   }
 }
 
-static gboolean on_serial_io(GIOChannel *source, GIOCondition cond, gpointer data) {
-
-  (void)source;
+static gboolean on_rx_poll_timer(gpointer data) {
   (void)data;
-  if (cond & (G_IO_HUP | G_IO_ERR)) {
-    log_msg("Serial port disconnected.");
-    ui.io_watch_id = 0;
-    sl_disconnect();
-    return FALSE;
-  }
-  uint8_t buf[SL_PKT_LEN];
-  ssize_t n = read(sl_state.fd, buf, sizeof(buf));
-  if (n > 0) {
-    sl_feed_rx(buf, (size_t)n);
+  if (sl_state.port != NULL) {
+    sl_poll_rx();
   }
   return TRUE;
 }
@@ -413,7 +401,7 @@ static gboolean on_tick_timer(gpointer data) {
 
 static void on_connect_clicked(GtkButton *btn, gpointer data) {
   (void)btn; (void)data;
-  if (sl_state.fd >= 0) {
+  if (sl_state.port != NULL) {
     if (ui.io_watch_id > 0) {
       g_source_remove(ui.io_watch_id);
       ui.io_watch_id = 0;
@@ -426,18 +414,21 @@ static void on_connect_clicked(GtkButton *btn, gpointer data) {
   const char *label = (sel_idx != GTK_INVALID_LIST_POSITION)
     ? gtk_string_list_get_string(ui.port_model, sel_idx)
     : NULL;
-  if (!label) label = "/dev/ttyUSB0";
-  int fd = sl_connect(label, sl_state.legacy_baud);
-  if (fd < 0) {
-    log_msg("Failed to open %s: %s", label, strerror(errno));
+  if (!label) {
+#ifdef _WIN32
+    label = "COM1";
+#else
+    label = "/dev/ttyUSB0";
+#endif
+  }
+  int rc = sl_connect(label, sl_state.legacy_baud);
+  if (rc < 0) {
+    log_msg("Failed to open %s", label);
     return;
   }
   snprintf(ui.saved_port, sizeof(ui.saved_port), "%s", label);
   save_ini_settings();
-  GIOChannel *ch = g_io_channel_unix_new(fd);
-  g_io_channel_set_encoding(ch, NULL, NULL);
-  ui.io_watch_id = g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, on_serial_io, NULL);
-  g_io_channel_unref(ch);
+  ui.io_watch_id = g_timeout_add(15, on_rx_poll_timer, NULL);
   log_msg("Opened %s at %s bps", ui.saved_port, sl_state.legacy_baud ? "9600" : "57600");
 }
 
@@ -453,7 +444,7 @@ static void on_legacy_clicked(GtkButton *btn, gpointer data) {
   sl_set_baud(next_legacy);
   gtk_button_set_label(GTK_BUTTON(ui.btn_legacy), next_legacy ? "9600 bps" : "57600 bps");
   set_btn_style(ui.btn_legacy, next_legacy ? "cc-orange" : NULL);
-  if (sl_state.fd >= 0) {
+  if (sl_state.port != NULL) {
     log_msg("Changed active baud rate to %s bps", next_legacy ? "9600" : "57600");
   }
   save_ini_settings();
@@ -726,7 +717,7 @@ static void activate(GtkApplication *gtk_app, gpointer data) {
 					     GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
   g_object_unref(provider);
   ui.window = gtk_application_window_new(gtk_app);
-  gtk_window_set_title(GTK_WINDOW(ui.window), "ShackLAN ControlCenter (Linux GTK4)");
+  gtk_window_set_title(GTK_WINDOW(ui.window), "ShackLAN ControlCenter");
   gtk_window_set_default_size(GTK_WINDOW(ui.window), 1380, 760);
   GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   gtk_widget_set_margin_start(root, 10);
