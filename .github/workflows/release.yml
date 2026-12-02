@@ -66,14 +66,15 @@ jobs:
       - name: Setup MSYS2 & GTK4 / libserialport
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-gtk4
-            mingw-w64-x86_64-libserialport
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libserialport
             make
+            zip
 
       - name: Compile
         run: make
@@ -82,11 +83,11 @@ jobs:
         run: |
           mkdir -p dist/shacklan_cc-windows-x86_64
           cp shacklan_cc.exe dist/shacklan_cc-windows-x86_64/
-          # Copy all required MSYS2/MinGW DLLs (GTK4, GLib, Cairo, libserialport, etc.)
-          ldd shacklan_cc.exe | grep '/mingw64/bin' | awk '{print $3}' | xargs -I '{}' cp -v '{}' dist/shacklan_cc-windows-x86_64/
-          # Copy GTK4 schemas & icons so file dialogs and widgets render properly
+          # Bundle required UCRT64 runtime DLLs (GTK4, GLib, Cairo, libserialport, etc.)
+          ldd shacklan_cc.exe | grep '/ucrt64/bin' | awk '{print $3}' | xargs -I '{}' cp -v '{}' dist/shacklan_cc-windows-x86_64/
+          # Bundle GLib schemas required by GTK4
           mkdir -p dist/shacklan_cc-windows-x86_64/share/glib-2.0/schemas
-          cp -r /mingw64/share/glib-2.0/schemas/* dist/shacklan_cc-windows-x86_64/share/glib-2.0/schemas/
+          cp -r /ucrt64/share/glib-2.0/schemas/* dist/shacklan_cc-windows-x86_64/share/glib-2.0/schemas/
           cd dist && zip -r ../shacklan_cc-windows-x86_64.zip shacklan_cc-windows-x86_64
 
       - name: Upload artifact
